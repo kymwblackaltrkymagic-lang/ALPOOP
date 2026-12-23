@@ -12,18 +12,23 @@ button{background:#d4af5a;color:#111;border:0;border-radius:8px;padding:8px 12px
 .cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .cat-btn{background:#262015;color:#f1d58c;border:1px solid #5c4a22}
 .cat-btn.active{background:#d4af5a;color:#111;border-color:#d4af5a}
-main{max-width:900px;margin:auto;padding:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+main{max-width:1050px;margin:auto;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .card,.box{background:#1d1d1d;border:1px solid #5c4a22;border-radius:10px;padding:12px;margin-bottom:12px}
+.prod-img{width:100%;height:190px;object-fit:contain;border-radius:8px;border:1px solid #3d3218;margin-bottom:8px;background:#0d0d0d}
 .tag{display:inline-block;font-size:12px;color:#f1d58c;background:#262015;border:1px solid #5c4a22;border-radius:6px;padding:2px 8px;margin-bottom:6px}
+.specs{font-size:12px;color:#ccc;line-height:1.6;margin:6px 0;padding-right:16px}
+.price{color:#f1d58c;font-weight:bold;margin:8px 0;font-size:16px}
 input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #444;border-radius:8px;padding:8px;margin:6px 0}
+.cart-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2c2c2c}
+.del-btn{background:#3a1d1d;color:#ffb4b4;padding:4px 8px;font-size:12px}
 .note{font-size:13px;color:#ccc;margin-top:8px}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">مركز البوب AL BOB</div>
-  <button onclick="showCart()">السلة (<span id="count">0</span>)</button>
+  <button onclick="toggleCart()">السلة (<span id="count">0</span>)</button>
 </header>
 <main>
   <div class="box">
@@ -33,12 +38,13 @@ input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;borde
     <div class="grid" id="list"></div>
   </div>
   <div class="box" id="cartBox" style="display:none">
-    <h3>طلب شراء (بدون تسجيل)</h3>
+    <h3>سلة الطلبات وإتمام الشراء</h3>
     <div id="items"></div>
     <input id="name" placeholder="الاسم">
     <input id="phone" placeholder="رقم الهاتف">
     <input id="addr" placeholder="العنوان">
-    <button onclick="buy()">تأكيد الطلب وإرسال على واتساب</button>
+    <textarea id="notes" placeholder="ملاحظات إضافية أو طلب تركيب/صيانة (اختياري)"></textarea>
+    <button onclick="buy()">إرسال الطلب على واتساب</button>
   </div>
   <div class="box">
     <h3>طلب صيانة</h3>
@@ -54,25 +60,366 @@ const WHATSAPP_NUMBER = "201206045858";
 const categories = [
   "الكل",
   "مواتير مياه",
+  "غواطس",
   "لوح كهرباء",
   "فلاتر مياه",
   "قطع غيار"
 ];
+
 const prods = [
-  {id:1, cat:"مواتير مياه", name:"موتور مياه 1 حصان", price:3850},
-  {id:2, cat:"لوح كهرباء", name:"لوحة تحكم كهربائية", price:2100},
-  {id:3, cat:"فلاتر مياه", name:"فلتر مياه 7 مراحل", price:2950},
-  {id:4, cat:"قطع غيار", name:"قطع غيار مواتير", price:420}
+  // ===== المواتير المميزة المذكورة =====
+  {
+    id: 1,
+    cat: "مواتير مياه",
+    name: "موتور مياه ARENO JET 300 - 3 حصان",
+    price: 16500,
+    img: "areno-jet300-3hp.png",
+    specs: [
+      "صناعة إيطالية 100%",
+      "القدرة: 3 حصان (3 HP)",
+      "ملف نحاس عالي الجودة",
+      "حماية حرارية للمحرك",
+      "عمود استانلس ستيل",
+      "جسم طلمبة حديد زهر عالي التحمل",
+      "طبقة حماية من الصدأ",
+      "تشغيل هادئ واستهلاك أقل للطاقة"
+    ]
+  },
+  {
+    id: 2,
+    cat: "مواتير مياه",
+    name: "موتور ROX (روكس) - 1 حصان",
+    price: 0,
+    img: "rox-1hp.jpg",
+    specs: [
+      "القدرة: 1 حصان (1 HP)",
+      "مناسب للأدوار حتى الثامن"
+    ]
+  },
+  {
+    id: 3,
+    cat: "مواتير مياه",
+    name: "موتور Patool (باتول) - 3 حصان",
+    price: 0,
+    img: "patool-3hp.jpg",
+    specs: [
+      "القدرة: 3 حصان (3 HP)",
+      "مناسب للأدوار العليا"
+    ]
+  },
+
+  // ===== 1. مواتير بيدرولو (Pedrollo) – إيطالي =====
+  {
+    id: 4,
+    cat: "مواتير مياه",
+    name: "بيدرولو Pedrollo 1 حصان (JSWm 1AX / CPm 158)",
+    price: 0,
+    img: "pedrollo-1hp.jpg",
+    specs: [
+      "أقصى رفع: حتى 48 متر | التصريف: حتى 3.6 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (0.75 كيلو وات) – 2900 لفة/دقيقة",
+      "عمود ستانلس ستيل AISI 431، حماية حرارية داخلية"
+    ]
+  },
+  {
+    id: 5,
+    cat: "مواتير مياه",
+    name: "بيدرولو Pedrollo 1.5 حصان (JSWm 2AX / JETm 2A)",
+    price: 0,
+    img: "pedrollo-1-5hp.jpg",
+    specs: [
+      "أقصى رفع: 58 متر | التصريف: 4.2 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.1 كيلو وات) – 2900 لفة/دقيقة",
+      "ريشة رفع ستانلس ستيل AISI 304، عمود AISI 431"
+    ]
+  },
+  {
+    id: 6,
+    cat: "مواتير مياه",
+    name: "بيدرولو Pedrollo 2 حصان (CPm 190 / 2CPm 25/160B)",
+    price: 0,
+    img: "pedrollo-2hp.jpg",
+    specs: [
+      "أقصى رفع: 48 – 56 متر | التصريف: 6 – 8.4 م³/ساعة",
+      "الدخول والخروج: 1.25 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.5 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 7,
+    cat: "مواتير مياه",
+    name: "بيدرولو Pedrollo 3 حصان (CPm 200 / 2CPm 25/160A / PLURIJET)",
+    price: 0,
+    img: "pedrollo-3hp.jpg",
+    specs: [
+      "أقصى رفع: 58 – 68 متر | التصريف: 7.2 – 9.6 م³/ساعة",
+      "الدخول والخروج: 1.5 × 1 بوصة (أو 1.25 × 1 حسب الموديل)",
+      "الكهرباء: 220 أو 380 فولت (2.2 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+
+  // ===== 2. مواتير برادو (Prado) – إيطالي =====
+  {
+    id: 8,
+    cat: "مواتير مياه",
+    name: "برادو Prado 1 حصان (JET-100A / CM 100)",
+    price: 0,
+    img: "prado-1hp.jpg",
+    specs: [
+      "أقصى رفع: 45 – 48 متر | التصريف: 3.2 – 3.6 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (0.75 كيلو وات) – 2900 لفة/دقيقة",
+      "جسم زهر معالج ضد الصدأ، ريشة نحاس/نوريل حسب الموديل"
+    ]
+  },
+  {
+    id: 9,
+    cat: "مواتير مياه",
+    name: "برادو Prado 1.5 حصان (JET-150 / CP 150)",
+    price: 0,
+    img: "prado-1-5hp.jpg",
+    specs: [
+      "أقصى رفع: 52 – 55 متر | التصريف: 4.2 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.1 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 10,
+    cat: "مواتير مياه",
+    name: "برادو Prado 2 حصان (2CP / CM 200)",
+    price: 0,
+    img: "prado-2hp.jpg",
+    specs: [
+      "أقصى رفع: 58 – 60 متر | التصريف: 6 م³/ساعة",
+      "الدخول والخروج: 1.25 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.5 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 11,
+    cat: "مواتير مياه",
+    name: "برادو Prado 3 حصان (2CP 300 / CM 300)",
+    price: 0,
+    img: "prado-3hp.jpg",
+    specs: [
+      "أقصى رفع: 62 – 65 متر | التصريف: 7.8 م³/ساعة",
+      "الدخول والخروج: 1.5 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (2.2 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+
+  // ===== 3. مواتير بينتاكس / بندكس (Pentax) – إيطالي =====
+  {
+    id: 12,
+    cat: "مواتير مياه",
+    name: "بينتاكس Pentax 1 حصان (CAM 100 / CM 100)",
+    price: 0,
+    img: "pentax-1hp.jpg",
+    specs: [
+      "أقصى رفع: 47 متر | التصريف: 3.6 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (4.7 أمبير / 0.75 كيلو وات) – 2900 لفة/دقيقة",
+      "الوزن: 17 كجم"
+    ]
+  },
+  {
+    id: 13,
+    cat: "مواتير مياه",
+    name: "بينتاكس Pentax 1.5 حصان (CAM 150 / CM 150)",
+    price: 0,
+    img: "pentax-1-5hp.jpg",
+    specs: [
+      "أقصى رفع: 54 متر | التصريف: 4.5 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (1.1 كيلو وات) – 2900 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 14,
+    cat: "مواتير مياه",
+    name: "بينتاكس Pentax 2 حصان (CAB 200 / CB 210)",
+    price: 0,
+    img: "pentax-2hp.jpg",
+    specs: [
+      "أقصى رفع: 62.5 متر | التصريف: 6.6 م³/ساعة",
+      "الدخول والخروج: 1.5 × 1 بوصة | أقصى ضغط: 8 بار",
+      "الكهرباء: 220 فولت (10.3 أمبير / 1.5 كيلو وات) – 2900 لفة/دقيقة",
+      "الوزن: 30.5 كجم"
+    ]
+  },
+  {
+    id: 15,
+    cat: "مواتير مياه",
+    name: "بينتاكس Pentax 3 حصان (CAB 300 / CB 310)",
+    price: 0,
+    img: "pentax-3hp.jpg",
+    specs: [
+      "أقصى رفع: 64.5 متر | التصريف: 8.4 م³/ساعة",
+      "الدخول والخروج: 1.5 × 1 بوصة | أقصى ضغط: 8 بار",
+      "الكهرباء: 220 فولت (11.8 أمبير / 2.2 كيلو وات) – 2900 لفة/دقيقة",
+      "الوزن: 31.5 كجم"
+    ]
+  },
+
+  // ===== 4. مواتير أسير (ASER) – إيطالي =====
+  {
+    id: 16,
+    cat: "مواتير مياه",
+    name: "أسير ASER 1 حصان - إيطالي",
+    price: 0,
+    img: "aser-1hp.jpg",
+    specs: [
+      "أقصى رفع: 47 متر | التصريف: 3.6 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (4.7 أمبير / 0.74 كيلو وات) – 2800 لفة/دقيقة",
+      "الوزن: 17 كجم"
+    ]
+  },
+  {
+    id: 17,
+    cat: "مواتير مياه",
+    name: "أسير ASER 1.5 حصان - إيطالي",
+    price: 0,
+    img: "aser-1-5hp.jpg",
+    specs: [
+      "أقصى رفع: 53 متر | التصريف: 4.2 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (1.1 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 18,
+    cat: "مواتير مياه",
+    name: "أسير ASER 2 حصان - إيطالي",
+    price: 0,
+    img: "aser-2hp.jpg",
+    specs: [
+      "أقصى رفع: 60 متر | التصريف: 6.0 م³/ساعة",
+      "الدخول والخروج: 1.25 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (1.5 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 19,
+    cat: "مواتير مياه",
+    name: "أسير ASER 3 حصان - إيطالي",
+    price: 0,
+    img: "aser-3hp.jpg",
+    specs: [
+      "أقصى رفع: 64 متر | التصريف: 7.8 م³/ساعة",
+      "الدخول والخروج: 1.5 بوصة × 1 بوصة | الريشة: نحاس",
+      "الكهرباء: 220 فولت (2.2 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+
+  // ===== 5. مواتير تايجر (Tiger) / RPM – اقتصادي عملي =====
+  {
+    id: 20,
+    cat: "مواتير مياه",
+    name: "تايجر Tiger / RPM 1 حصان",
+    price: 0,
+    img: "tiger-1hp.jpg",
+    specs: [
+      "أقصى رفع: 42 – 45 متر | التصريف: 3.0 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (0.75 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 21,
+    cat: "مواتير مياه",
+    name: "تايجر Tiger / RPM 1.5 حصان",
+    price: 0,
+    img: "tiger-1-5hp.jpg",
+    specs: [
+      "أقصى رفع: 50 متر | التصريف: 3.8 م³/ساعة",
+      "الدخول والخروج: 1 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.1 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 22,
+    cat: "مواتير مياه",
+    name: "تايجر Tiger / RPM 2 حصان",
+    price: 0,
+    img: "tiger-2hp.jpg",
+    specs: [
+      "أقصى رفع: 56 متر | التصريف: 5.4 م³/ساعة",
+      "الدخول والخروج: 1.25 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (1.5 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+  {
+    id: 23,
+    cat: "مواتير مياه",
+    name: "تايجر Tiger / RPM 3 حصان",
+    price: 0,
+    img: "tiger-3hp.jpg",
+    specs: [
+      "أقصى رفع: 62 متر | التصريف: 7.2 م³/ساعة",
+      "الدخول والخروج: 1.5 بوصة × 1 بوصة",
+      "الكهرباء: 220 فولت (2.2 كيلو وات) – 2850 لفة/دقيقة"
+    ]
+  },
+
+  // ===== قسم الغواطس =====
+  {
+    id: 24,
+    cat: "غواطس",
+    name: "موتور غاطس ديمي (DEMY) 1 حصان - مفرمة",
+    price: 0,
+    img: "demy-submersible-1hp.jpg",
+    specs: [
+      "صناعة صيني - ملفات نحاس - مزود بمفرمة",
+      "القدرة: 1 حصان (0.75 kW)",
+      "أقصى رفع: 11 متر | أقصى تصرف: 280 لتر/دقيقة",
+      "الكهرباء: 220 فولت / 50 هرتز / 4.5 أمبير",
+      "سرعة: 2850 لفة/دقيقة | مكثف: 15 µF (450V)",
+      "حماية ضد الماء: IP X8 | درجة العزل: B"
+    ]
+  },
+
+  // ===== الأقسام الأخرى =====
+  {
+    id: 25,
+    cat: "لوح كهرباء",
+    name: "لوحة تحكم كهربائية",
+    price: 2100,
+    img: "panel-1.jpg",
+    specs: []
+  },
+  {
+    id: 26,
+    cat: "فلاتر مياه",
+    name: "فلتر مياه 7 مراحل",
+    price: 2950,
+    img: "filter-7.jpg",
+    specs: []
+  },
+  {
+    id: 27,
+    cat: "قطع غيار",
+    name: "قطع غيار مواتير",
+    price: 420,
+    img: "parts-1.jpg",
+    specs: []
+  }
 ];
+
 let activeCat = "الكل";
 let cart = JSON.parse(localStorage.getItem("bob_cart") || "[]");
-
-// مسح أي سجل صيانة قديم كان متخزن في المتصفح
 localStorage.removeItem("bob_m");
 
 function openWhatsApp(text){
   const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
-  window.open(url, "_blank");
+  window.location.href = url;
+}
+
+function formatPrice(p){
+  return p > 0 ? `${p.toLocaleString("en-US")} ج.م` : "تواصل للسعر";
 }
 
 function renderCats(){
@@ -90,44 +437,86 @@ function selectCat(c){
 
 function renderList(){
   const filtered = activeCat === "الكل" ? prods : prods.filter(p => p.cat === activeCat);
-  list.innerHTML = filtered.map(p =>
-    `<div class="card"><span class="tag">${p.cat}</span><br><b>${p.name}</b><div>${p.price} ج.م</div><br><button onclick="add(${p.id})">أضف</button></div>`
-  ).join("") || "لا توجد منتجات في هذا القسم حالًا.";
+  list.innerHTML = filtered.map(p => {
+    const specsHtml = (p.specs && p.specs.length)
+      ? `<ul class="specs">${p.specs.map(s => `<li>${s}</li>`).join("")}</ul>`
+      : "";
+    return `
+      <div class="card">
+        ${p.img ? `<img class="prod-img" src="${p.img}" alt="${p.name}" onerror="this.style.display='none'">` : ""}
+        <span class="tag">${p.cat}</span><br>
+        <b>${p.name}</b>
+        ${specsHtml}
+        <div class="price">${formatPrice(p.price)}</div>
+        <button onclick="add(${p.id})">أضف للسلة</button>
+      </div>
+    `;
+  }).join("") || "لا توجد منتجات في هذا القسم حالًا.";
 }
 
 function render(){
   renderCats();
   renderList();
   count.textContent = cart.length;
+  if(cartBox.style.display === "block") showCart();
 }
 
 function add(id){
-  cart.push(prods.find(p => p.id === id));
+  const prod = prods.find(p => p.id === id);
+  if(!prod) return;
+  cart.push(prod);
+  localStorage.setItem("bob_cart", JSON.stringify(cart));
+  render();
+  showCart();
+  cartBox.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+function removeItem(idx){
+  cart.splice(idx, 1);
   localStorage.setItem("bob_cart", JSON.stringify(cart));
   render();
 }
 
+function toggleCart(){
+  if(cartBox.style.display === "block"){
+    cartBox.style.display = "none";
+  } else {
+    showCart();
+  }
+}
+
 function showCart(){
   cartBox.style.display = "block";
-  const total = cart.reduce((s,i) => s+i.price, 0);
-  items.innerHTML = (cart.map(i => `<div>${i.name} - ${i.price} ج.م</div>`).join("") || "السلة فارغة") +
-    (cart.length ? `<div><b>الإجمالي: ${total} ج.م</b></div>` : "");
+  const total = cart.reduce((s,i) => s + i.price, 0);
+  if(!cart.length){
+    items.innerHTML = "السلة فارغة.";
+    return;
+  }
+  items.innerHTML = cart.map((i, idx) => `
+    <div class="cart-row">
+      <span>${i.name} - ${formatPrice(i.price)}</span>
+      <button class="del-btn" onclick="removeItem(${idx})">حذف</button>
+    </div>
+  `).join("") + `<div class="price">الإجمالي المبدئي: ${total.toLocaleString("en-US")} ج.م</div>`;
 }
 
 function buy(){
   if(!cart.length || !name.value.trim() || !phone.value.trim() || !addr.value.trim()) return alert("أكمل البيانات والسلة");
-  const total = cart.reduce((s,i) => s+i.price, 0);
-  const lines = cart.map(i => `- ${i.name} (${i.price} ج.م)`).join("\n");
+  const total = cart.reduce((s,i) => s + i.price, 0);
+  const lines = cart.map(i => `- ${i.name} (${formatPrice(i.price)})`).join("\n");
+  const noteLine = notes.value.trim() ? `ملاحظات / صيانة: ${notes.value.trim()}\n` : "";
   const msg =
     `طلب شراء جديد - مركز البوب AL BOB\n` +
     `الاسم: ${name.value.trim()}\n` +
     `التليفون: ${phone.value.trim()}\n` +
     `العنوان: ${addr.value.trim()}\n` +
+    noteLine +
     `المنتجات:\n${lines}\n` +
-    `الإجمالي: ${total} ج.م`;
+    `الإجمالي المبدئي: ${total.toLocaleString("en-US")} ج.م`;
   openWhatsApp(msg);
   cart = [];
   localStorage.setItem("bob_cart", "[]");
+  notes.value = "";
   cartBox.style.display = "none";
   render();
 }
