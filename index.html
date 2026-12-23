@@ -17,6 +17,7 @@ main{max-width:900px;margin:auto;padding:14px}
 .card,.box{background:#1d1d1d;border:1px solid #5c4a22;border-radius:10px;padding:12px;margin-bottom:12px}
 .tag{display:inline-block;font-size:12px;color:#f1d58c;background:#262015;border:1px solid #5c4a22;border-radius:6px;padding:2px 8px;margin-bottom:6px}
 input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #444;border-radius:8px;padding:8px;margin:6px 0}
+.note{font-size:13px;color:#ccc;margin-top:8px}
 </style>
 </head>
 <body>
@@ -40,12 +41,12 @@ input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;borde
     <button onclick="buy()">تأكيد الطلب وإرسال على واتساب</button>
   </div>
   <div class="box">
-    <h3>طلب صيانة (يتطلب تسجيل)</h3>
+    <h3>طلب صيانة</h3>
     <input id="mName" placeholder="اسم العميل">
     <input id="mPhone" placeholder="رقم الهاتف">
     <textarea id="mIssue" placeholder="العطل والعنوان"></textarea>
     <button onclick="sendMaint()">إرسال الصيانة على واتساب</button>
-    <div id="mLog"></div>
+    <div class="note" id="mStatus">بياناتك سرية وتُرسل مباشرة إلى واتساب الإدارة.</div>
   </div>
 </main>
 <script>
@@ -65,7 +66,9 @@ const prods = [
 ];
 let activeCat = "الكل";
 let cart = JSON.parse(localStorage.getItem("bob_cart") || "[]");
-let maints = JSON.parse(localStorage.getItem("bob_m") || "[]");
+
+// مسح أي سجل صيانة قديم كان متخزن في المتصفح
+localStorage.removeItem("bob_m");
 
 function openWhatsApp(text){
   const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
@@ -96,7 +99,6 @@ function render(){
   renderCats();
   renderList();
   count.textContent = cart.length;
-  mLog.innerHTML = maints.map(x => `<div>• ${x.name} (${x.phone}) - ${x.issue}</div>`).join("");
 }
 
 function add(id){
@@ -132,17 +134,16 @@ function buy(){
 
 function sendMaint(){
   if(!mName.value.trim() || !mPhone.value.trim() || !mIssue.value.trim()) return alert("سجل بيانات الصيانة أولًا");
-  const entry = {name:mName.value.trim(), phone:mPhone.value.trim(), issue:mIssue.value.trim()};
-  maints.unshift(entry);
-  localStorage.setItem("bob_m", JSON.stringify(maints));
   const msg =
     `طلب صيانة جديد - مركز البوب AL BOB\n` +
-    `الاسم: ${entry.name}\n` +
-    `التليفون: ${entry.phone}\n` +
-    `العطل والعنوان: ${entry.issue}`;
+    `الاسم: ${mName.value.trim()}\n` +
+    `التليفون: ${mPhone.value.trim()}\n` +
+    `العطل والعنوان: ${mIssue.value.trim()}`;
   openWhatsApp(msg);
+  mName.value = "";
+  mPhone.value = "";
   mIssue.value = "";
-  render();
+  mStatus.textContent = "تم تجهيز طلبك للإرسال على واتساب ولم يتم حفظه في الصفحة.";
 }
 
 render();
