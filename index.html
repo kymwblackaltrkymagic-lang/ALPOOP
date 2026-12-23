@@ -9,9 +9,13 @@ body{margin:0;background:#111;color:#fff;font-family:Tahoma,Arial,sans-serif}
 header{background:#1b150b;border-bottom:2px solid #d4af5a;padding:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 .logo{color:#f1d58c;font-weight:bold;font-size:20px}
 button{background:#d4af5a;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:bold;cursor:pointer}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cat-btn{background:#262015;color:#f1d58c;border:1px solid #5c4a22}
+.cat-btn.active{background:#d4af5a;color:#111;border-color:#d4af5a}
 main{max-width:900px;margin:auto;padding:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .card,.box{background:#1d1d1d;border:1px solid #5c4a22;border-radius:10px;padding:12px;margin-bottom:12px}
+.tag{display:inline-block;font-size:12px;color:#f1d58c;background:#262015;border:1px solid #5c4a22;border-radius:6px;padding:2px 8px;margin-bottom:6px}
 input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;border:1px solid #444;border-radius:8px;padding:8px;margin:6px 0}
 </style>
 </head>
@@ -22,7 +26,9 @@ input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;borde
 </header>
 <main>
   <div class="box">
-    <h3>المنتجات</h3>
+    <h3>الأقسام</h3>
+    <div class="cats" id="cats"></div>
+    <h3 id="catTitle">كل المنتجات</h3>
     <div class="grid" id="list"></div>
   </div>
   <div class="box" id="cartBox" style="display:none">
@@ -31,42 +37,114 @@ input,textarea{width:100%;box-sizing:border-box;background:#111;color:#fff;borde
     <input id="name" placeholder="الاسم">
     <input id="phone" placeholder="رقم الهاتف">
     <input id="addr" placeholder="العنوان">
-    <button onclick="buy()">تأكيد الطلب</button>
+    <button onclick="buy()">تأكيد الطلب وإرسال على واتساب</button>
   </div>
   <div class="box">
     <h3>طلب صيانة (يتطلب تسجيل)</h3>
     <input id="mName" placeholder="اسم العميل">
     <input id="mPhone" placeholder="رقم الهاتف">
     <textarea id="mIssue" placeholder="العطل والعنوان"></textarea>
-    <button onclick="sendMaint()">إرسال الصيانة</button>
+    <button onclick="sendMaint()">إرسال الصيانة على واتساب</button>
     <div id="mLog"></div>
   </div>
 </main>
 <script>
-const prods=[
-  {id:1,name:"موتور مياه 1 حصان",price:3850},
-  {id:2,name:"لوحة تحكم كهربائية",price:2100},
-  {id:3,name:"فلتر مياه 7 مراحل",price:2950},
-  {id:4,name:"قطع غيار مواتير",price:420}
+const WHATSAPP_NUMBER = "201206045858";
+const categories = [
+  "الكل",
+  "مواتير مياه",
+  "لوح كهرباء",
+  "فلاتر مياه",
+  "قطع غيار"
 ];
-let cart=JSON.parse(localStorage.getItem("bob_cart")||"[]");
-let maints=JSON.parse(localStorage.getItem("bob_m")||"[]");
+const prods = [
+  {id:1, cat:"مواتير مياه", name:"موتور مياه 1 حصان", price:3850},
+  {id:2, cat:"لوح كهرباء", name:"لوحة تحكم كهربائية", price:2100},
+  {id:3, cat:"فلاتر مياه", name:"فلتر مياه 7 مراحل", price:2950},
+  {id:4, cat:"قطع غيار", name:"قطع غيار مواتير", price:420}
+];
+let activeCat = "الكل";
+let cart = JSON.parse(localStorage.getItem("bob_cart") || "[]");
+let maints = JSON.parse(localStorage.getItem("bob_m") || "[]");
+
+function openWhatsApp(text){
+  const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  window.open(url, "_blank");
+}
+
+function renderCats(){
+  cats.innerHTML = categories.map(c =>
+    `<button class="cat-btn ${c===activeCat?'active':''}" onclick="selectCat('${c}')">${c}</button>`
+  ).join("");
+}
+
+function selectCat(c){
+  activeCat = c;
+  catTitle.textContent = c === "الكل" ? "كل المنتجات" : `قسم: ${c}`;
+  renderCats();
+  renderList();
+}
+
+function renderList(){
+  const filtered = activeCat === "الكل" ? prods : prods.filter(p => p.cat === activeCat);
+  list.innerHTML = filtered.map(p =>
+    `<div class="card"><span class="tag">${p.cat}</span><br><b>${p.name}</b><div>${p.price} ج.م</div><br><button onclick="add(${p.id})">أضف</button></div>`
+  ).join("") || "لا توجد منتجات في هذا القسم حالًا.";
+}
+
 function render(){
-  list.innerHTML=prods.map(p=>`<div class="card"><b>${p.name}</b><div>${p.price} ج.م</div><br><button onclick="add(${p.id})">أضف</button></div>`).join("");
-  count.textContent=cart.length;
-  mLog.innerHTML=maints.map(x=>`<div>• ${x.name} (${x.phone}) - ${x.issue}</div>`).join("");
+  renderCats();
+  renderList();
+  count.textContent = cart.length;
+  mLog.innerHTML = maints.map(x => `<div>• ${x.name} (${x.phone}) - ${x.issue}</div>`).join("");
 }
-function add(id){cart.push(prods.find(p=>p.id===id));localStorage.setItem("bob_cart",JSON.stringify(cart));render();}
-function showCart(){cartBox.style.display="block";items.innerHTML=cart.map(i=>`<div>${i.name} - ${i.price} ج.م</div>`).join("")||"السلة فارغة";}
+
+function add(id){
+  cart.push(prods.find(p => p.id === id));
+  localStorage.setItem("bob_cart", JSON.stringify(cart));
+  render();
+}
+
+function showCart(){
+  cartBox.style.display = "block";
+  const total = cart.reduce((s,i) => s+i.price, 0);
+  items.innerHTML = (cart.map(i => `<div>${i.name} - ${i.price} ج.م</div>`).join("") || "السلة فارغة") +
+    (cart.length ? `<div><b>الإجمالي: ${total} ج.م</b></div>` : "");
+}
+
 function buy(){
-  if(!cart.length||!name.value||!phone.value||!addr.value)return alert("أكمل البيانات والسلة");
-  alert("تم تسجيل طلبك");cart=[];localStorage.setItem("bob_cart","[]");cartBox.style.display="none";render();
+  if(!cart.length || !name.value.trim() || !phone.value.trim() || !addr.value.trim()) return alert("أكمل البيانات والسلة");
+  const total = cart.reduce((s,i) => s+i.price, 0);
+  const lines = cart.map(i => `- ${i.name} (${i.price} ج.م)`).join("\n");
+  const msg =
+    `طلب شراء جديد - مركز البوب AL BOB\n` +
+    `الاسم: ${name.value.trim()}\n` +
+    `التليفون: ${phone.value.trim()}\n` +
+    `العنوان: ${addr.value.trim()}\n` +
+    `المنتجات:\n${lines}\n` +
+    `الإجمالي: ${total} ج.م`;
+  openWhatsApp(msg);
+  cart = [];
+  localStorage.setItem("bob_cart", "[]");
+  cartBox.style.display = "none";
+  render();
 }
+
 function sendMaint(){
-  if(!mName.value||!mPhone.value||!mIssue.value)return alert("سجل بيانات الصيانة أولًا");
-  maints.unshift({name:mName.value,phone:mPhone.value,issue:mIssue.value});
-  localStorage.setItem("bob_m",JSON.stringify(maints));mIssue.value="";render();
+  if(!mName.value.trim() || !mPhone.value.trim() || !mIssue.value.trim()) return alert("سجل بيانات الصيانة أولًا");
+  const entry = {name:mName.value.trim(), phone:mPhone.value.trim(), issue:mIssue.value.trim()};
+  maints.unshift(entry);
+  localStorage.setItem("bob_m", JSON.stringify(maints));
+  const msg =
+    `طلب صيانة جديد - مركز البوب AL BOB\n` +
+    `الاسم: ${entry.name}\n` +
+    `التليفون: ${entry.phone}\n` +
+    `العطل والعنوان: ${entry.issue}`;
+  openWhatsApp(msg);
+  mIssue.value = "";
+  render();
 }
+
 render();
 </script>
 </body>
